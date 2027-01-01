@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Weltrade Quantum Signal</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#060c17;--card:#0f1b2e;--card2:#12223a;--line:#1d2f4c;--line2:#27405f;
+    --txt:#e9f0fb;--mut:#8ea4c4;--dim:#62789a;
+    --up:#1fd18c;--dn:#ff5c73;--warn:#ffb648;--info:#54b9ff;--violet:#a78bfa;--cyan:#38d6f0;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 650px at 10% -10%, #11253f 0%, transparent 60%),
+      radial-gradient(900px 600px at 108% 0%, #14213a 0%, transparent 55%),
+      var(--bg);
+    color:var(--txt);font-family:var(--sans);font-size:15px;line-height:1.45;min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 44px}
+
+  /* header */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#22d3a5,#2f8cff);color:#04121f;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;letter-spacing:-1px;box-shadow:0 6px 20px rgba(34,211,165,.25)}
+  .title{font-weight:750;font-size:19px;letter-spacing:.2px}
+  .sub{color:var(--mut);font-size:12.5px}
+  .top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pill{font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:#0c1729;color:var(--mut);white-space:nowrap;font-family:var(--mono)}
+  .pill.live{background:#0d2a20;border-color:#1e5a45;color:#5ff0bc}
+  .pill.stale{background:#2b2312;border-color:#5c4a1d;color:#ffcb6b}
+  .pill.dead{background:#2c1418;border-color:#5c2530;color:#ff8b9b}
+  .pill.wait{background:#12203a;border-color:#2a4570;color:#8fc6ff}
+  .btn{cursor:pointer;border:1px solid var(--line);background:#13233c;color:var(--txt);padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:600}
+  .btn:hover{filter:brightness(1.15)}
+  .btn.primary{background:linear-gradient(135deg,#1fc98d,#2b8cff);border:0;color:#031522}
+  .btn.ghost{background:transparent}
+  .icon-btn{cursor:pointer;border:1px solid var(--line);background:#0f1c31;color:var(--txt);padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600}
+  .icon-btn:hover{border-color:var(--line2)}
+
+  /* setup */
+  .setup{margin-bottom:16px}
+  .setup h3{margin:0 0 4px;font-size:15px}
+  .hint{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+  .setup label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:10px}
+  .setup input[type=url],.setup input[type=password],.setup input[type=text]{display:block;width:100%;margin-top:5px;background:#0a1526;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:9px 11px;font-size:13px;font-family:var(--mono)}
+  .setup input:focus{outline:none;border-color:#2f6fb3}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .rowchk{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:2px 0 12px}
+  .chk{display:flex;align-items:center;gap:7px;color:var(--txt);font-size:13.5px;margin:0;cursor:pointer}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .muted{color:var(--mut);font-size:12.5px}
+
+  /* cards & panels */
+  .card,.panel{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)), var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .panel{margin-bottom:14px}
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;min-width:0}
+  .stat label{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px}
+  .stat b{font-size:20px;font-family:var(--mono);font-weight:700;white-space:nowrap}
+  .stat b.up{color:var(--up)} .stat b.dn{color:var(--dn)} .stat b.info{color:var(--info)}
+  .stat small{display:block;color:var(--dim);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .panel-head h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:var(--mut);font-weight:700}
+  .empty{color:var(--dim);font-size:13.5px;padding:14px 4px}
+
+  /* signal cards */
+  .sig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+  .sig{border-radius:14px;border:1px solid var(--line);background:var(--card2);padding:12px 13px 10px;position:relative;overflow:hidden}
+  .sig::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+  .sig.buy::before{background:var(--up)} .sig.sell::before{background:var(--dn)}
+  .sig.buy{border-color:#173f34} .sig.sell{border-color:#45222b}
+  .sig-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px;padding-left:4px}
+  .badge{font-size:11.5px;font-weight:800;letter-spacing:.8px;padding:3px 8px;border-radius:6px}
+  .badge.b{background:rgba(31,209,140,.16);color:var(--up);border:1px solid rgba(31,209,140,.4)}
+  .badge.s{background:rgba(255,92,115,.14);color:var(--dn);border:1px solid rgba(255,92,115,.4)}
+  .sym{font-weight:750;font-size:15px;word-break:break-word}
+  .tag{font-size:10.5px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:5px;border:1px solid var(--line2);color:var(--mut)}
+  .tag.sx{color:var(--violet);border-color:#4a3d86;background:rgba(167,139,250,.1)}
+  .tag.nr{color:var(--cyan);border-color:#1f5a6b;background:rgba(56,214,240,.08)}
+  .chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#0c1a2f;border:1px solid var(--line);color:#b9cdea;margin-left:auto}
+  .chip.k1{color:#7fe3ff} .chip.k2{color:#ffd27a} .chip.k3{color:#c9b3ff}
+  .sig-grid2{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-left:4px}
+  .m label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);margin-bottom:2px}
+  .m b{font-family:var(--mono);font-size:14.5px;font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis}
+  .m b.sl{color:var(--dn)} .m b.tp{color:var(--up)}
+  .sig-foot{margin-top:10px;padding-left:4px;color:var(--mut);font-size:12px;font-family:var(--mono)}
+  .sig-act{display:flex;align-items:center;gap:8px;margin-top:9px;padding-left:4px;flex-wrap:wrap}
+  .btn-trade{cursor:pointer;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:9px;border:1px solid var(--line2);background:#13233c;color:var(--txt)}
+  .btn-trade.buy{border-color:rgba(31,209,140,.55);color:var(--up);background:rgba(31,209,140,.12)}
+  .btn-trade.sell{border-color:rgba(255,92,115,.55);color:var(--dn);background:rgba(255,92,115,.12)}
+  .btn-trade:hover{filter:brightness(1.2)}
+  .btn-trade:disabled{opacity:.55;cursor:default;filter:none}
+  .sent{font-size:12px;color:var(--mut);font-family:var(--mono)}
+  .sent.ok{color:var(--up)} .sent.err{color:var(--dn)}
+
+  /* lists */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cols .panel{margin-bottom:14px}
+  .list .row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid rgba(29,47,76,.6);font-size:13px;flex-wrap:wrap}
+  .list .row:first-child{border-top:0}
+  .row-sym{font-weight:700;font-family:var(--mono);font-size:12.5px}
+  .row-note{color:var(--mut);font-size:12px;font-family:var(--mono);flex:1 1 100%;padding-left:2px}
+  .row-dir{font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:5px}
+  .row-dir.up{color:var(--up);background:rgba(31,209,140,.12)} .row-dir.dn{color:var(--dn);background:rgba(255,92,115,.12)}
+  .hbadge{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:5px;letter-spacing:.4px}
+  .hbadge.tp{background:rgba(31,209,140,.16);color:var(--up)} .hbadge.sl{background:rgba(255,92,115,.16);color:var(--dn)}
+
+  footer{color:var(--dim);font-size:12px;text-align:center;margin-top:18px;line-height:1.6}
+  .hidden{display:none!important}
+  @media(max-width:920px){.stats{grid-template-columns:repeat(3,1fr)} .cols{grid-template-columns:1fr}}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)} .row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">Q</div>
+      <div>
+        <div class="title">Weltrade Quantum Signal</div>
+        <div class="sub">retracement + reversal scanner &middot; normal account + SyntX</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="pill" class="pill wait">SETUP NEEDED</span>
+      <button id="btnSetup" class="icon-btn">&#9881; Setup</button>
+    </div>
+  </header>
+
+  <section id="setupBox" class="card setup hidden">
+    <h3>Feed, MT5 bridge &amp; alerts</h3>
+    <p class="hint">Saved only in this browser (localStorage). The page reads the feed URL every 4 seconds; Telegram is used only if you switch it on. The GitHub token is used only when you press a Trade button: it writes the command into your gist, where the MT5 executor EA picks it up.</p>
+    <label>Feed URL &mdash; printed on the MT5 feeder EA chart and in the Journal (starts with https://gist.githubusercontent.com/)
+      <input id="inFeed" type="url" placeholder="https://gist.githubusercontent.com/&lt;user&gt;/&lt;id&gt;/raw/weltrade_quantum_feed.json" spellcheck="false" autocomplete="off">
+    </label>
+    <label>GitHub token with gist scope (only needed for the Trade buttons; the same token the feeder EA uses works)
+      <input id="inGh" type="password" placeholder="ghp_..." autocomplete="off" spellcheck="false">
+    </label>
+    <div class="row2">
+      <label>Telegram bot token (optional, stays in this browser)
+        <input id="inToken" type="password" placeholder="123456789:AA..." autocomplete="off" spellcheck="false">
+      </label>
+      <label>Telegram chat id (optional)
+        <input id="inChat" type="text" placeholder="123456789" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="rowchk">
+      <label class="chk"><input id="chkTg" type="checkbox"> Telegram alerts on new signals</label>
+      <label class="chk"><input id="chkBeep" type="checkbox" checked> Beep on new signals</label>
+      <span id="tgState" class="muted"></span>
+    </div>
+    <div class="rowbtns">
+      <button id="btnSave" class="btn primary">Save</button>
+      <button id="btnTest" class="btn">Send test Telegram</button>
+      <button id="btnClose" class="btn ghost">Close</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><label>Active signals</label><b id="stSig">&mdash;</b><small id="stSigSub">ready now</small></div>
+    <div class="stat"><label>TP hit</label><b id="stTp" class="up">&mdash;</b><small>since EA start</small></div>
+    <div class="stat"><label>SL hit</label><b id="stSl" class="dn">&mdash;</b><small>since EA start</small></div>
+    <div class="stat"><label>Symbols</label><b id="stSym" class="info">&mdash;</b><small>Normal + SyntX</small></div>
+    <div class="stat"><label>Timeframe</label><b id="stTf">&mdash;</b><small>last closed candle</small></div>
+    <div class="stat"><label>Feed updated</label><b id="stUpd" style="font-size:14px;padding-top:4px">&mdash;</b><small id="stUpdSub">from the MT5 EA</small></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Ready signals</h2><span id="readyMeta" class="muted"></span></div>
+    <div id="readyList" class="sig-grid"></div>
+  </section>
+
+  <section class="cols">
+    <div class="panel">
+      <div class="panel-head"><h2>Waiting &mdash; why no signal</h2><span id="waitMeta" class="muted"></span></div>
+      <div id="waitList" class="list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Recent TP / SL hits</h2><span id="hitMeta" class="muted"></span></div>
+      <div id="hitList" class="list"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>MT5 executor</h2><span id="execMeta" class="muted"></span></div>
+    <p id="execInfo" class="muted" style="margin:0 0 8px"></p>
+    <div id="posList" class="list"></div>
+    <div id="execLog" class="list" style="margin-top:6px"></div>
+  </section>
+
+  <footer>
+    Signal-only feed: the page itself never places orders. A Trade button sends a command to your own MT5 executor EA, which opens the position at market with the signal's SL/TP and its own lot size (master switch InpEnableTrading on the EA must be on).<br>
+    SL = 1.5 ATR (1.2 ATR for reversals), TP = 2&times; SL distance. Data path: MT5 feeder EA &rarr; GitHub Gist &rarr; this page &rarr; GitHub Gist &rarr; MT5 executor EA. No profit is guaranteed.
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------- tiny helpers ----------
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var n = document.createElement(tag); if(cls) n.className = cls; if(text !== undefined && text !== null) n.textContent = text; return n; }
+  function clear(n){ while(n.firstChild) n.removeChild(n.firstChild); }
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function hhmmUTC(epoch){ if(!epoch) return '--:--'; var d = new Date(epoch * 1000); return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); }
+  function agoStr(sec){
+    sec = Math.max(0, Math.floor(sec));
+    if(sec < 5) return 'just now';
+    if(sec < 60) return sec + 's ago';
+    if(sec < 3600) return Math.floor(sec / 60) + 'm ' + pad2(sec % 60) + 's ago';
+    if(sec < 86400) return Math.floor(sec / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm ago';
+    return Math.floor(sec / 86400) + 'd ago';
+  }
+  var STRAT = { 1: 'retracement', 2: 'breakout', 3: 'reversal' };
+  var CMD_FILE = 'weltrade_quantum_cmds.json';
+  var ACK_FILE = 'weltrade_quantum_acks.json';
+
+  // ---------- state ----------
+  var LS = 'wqs.v2';
+  var cfg = { feedUrl: '', ghToken: '', tgToken: '', tgChat: '', tgOn: false, beep: true };
+  var seen = {};
+  var cmds = [];
+  var state = { pubT: 0, pubSeen: 0, lastAge: 0, lastData: null, err: null, firstLoad: true, pollTimer: null, inflight: false,
+                pending: {}, keyAck: {}, exec: null, execSeen: 0, execErr: null };
+
+  function loadCfg(){
+    try { var j = JSON.parse(localStorage.getItem(LS) || '{}'); for(var k in cfg){ if(j[k] !== undefined) cfg[k] = j[k]; } } catch(e){}
+  }
+  function saveCfg(){ try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch(e){} }
+  function loadSeen(){
+    seen = {};
+    try { var a = JSON.parse(localStorage.getItem(LS + '.seen') || '[]'); for(var i = 0; i < a.length; i++) seen[a[i]] = 1; } catch(e){}
+  }
+  function saveSeen(){
+    try {
+      var arr = Object.keys(seen);
+      if(arr.length > 400) arr = arr.slice(arr.length - 400);
+      localStorage.setItem(LS + '.seen', JSON.stringify(arr));
+    } catch(e){}
+  }
+  function loadCmds(){
+    cmds = [];
+    try { var a = JSON.parse(localStorage.getItem(LS + '.cmds') || '[]'); if(Array.isArray(a)) cmds = a; } catch(e){ cmds = []; }
+  }
+  function saveCmds(){
+    try {
+      if(cmds.length > 25) cmds = cmds.slice(cmds.length - 25);
+      localStorage.setItem(LS + '.cmds', JSON.stringify(cmds));
+    } catch(e){}
+  }
+
+  // ---------- setup form ----------
+  function fillForm(){
+    $('inFeed').value = cfg.feedUrl || '';
+    $('inGh').value = cfg.ghToken || '';
+    $('inToken').value = cfg.tgToken || '';
+    $('inChat').value = cfg.tgChat || '';
+    $('chkTg').checked = !!cfg.tgOn;
+    $('chkBeep').checked = !!cfg.beep;
+  }
+  function openSetup(open){
+    if(open) $('setupBox').classList.remove('hidden'); else $('setupBox').classList.add('hidden');
+  }
+  function setTgState(t){ $('tgState').textContent = t || ''; }
+  function readForm(){
+    cfg.feedUrl = $('inFeed').value.trim();
+    cfg.ghToken = $('inGh').value.trim();
+    cfg.tgToken = $('inToken').value.trim();
+    cfg.tgChat = $('inChat').value.trim();
+    cfg.tgOn = $('chkTg').checked;
+    cfg.beep = $('chkBeep').checked;
+    saveCfg();
+  }
+
+  // ---------- gist write (Trade commands) ----------
+  function gistInfo(){
+    var m = /gist\.githubusercontent\.com\/([^\/]+)\/([0-9a-fA-F]+)/.exec(cfg.feedUrl || '');
+    if(!m) return null;
+    return { id: m[2], base: 'https://gist.githubusercontent.com/' + m[1] + '/' + m[2] + '/raw/' };
+  }
+  function patchGist(files){
+    var gi = gistInfo();
+    if(!gi) return Promise.reject(new Error('feed URL is not a gist raw URL'));
+    return fetch('https://api.github.com/gists/' + gi.id, {
+      method: 'PATCH',
+      headers: { 'Authorization': 'Bearer ' + cfg.ghToken, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: files })
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(!r.ok) throw new Error('GitHub HTTP ' + r.status + ((j && j.message) ? ' (' + j.message + ')' : ''));
+        return j;
+      });
+    });
+  }
+  function sigKey(r){ return r.s + '|' + r.d + '|' + r.bt; }
+
+  function sendTrade(r){
+    if(!gistInfo()){ openSetup(true); setTgState('Feed URL not recognised - paste the gist raw feed URL first'); return; }
+    if(!cfg.ghToken){ openSetup(true); setTgState('GitHub token needed: paste it above to use the Trade buttons'); return; }
+    var buy = r.d === 1;
+    if(!confirm('Send to MT5?\n\n' + (buy ? 'BUY' : 'SELL') + ' ' + r.s + ' (' + (STRAT[r.k] || 'signal') + ')\nEntry ' + r.e + ' | SL ' + r.sl + ' | TP ' + r.tp + '\n\nThe executor EA opens it at market with its own lot size and these SL/TP.')) return;
+    var key = sigKey(r);
+    var id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    cmds.push({ id: id, ky: key, s: r.s, d: r.d, k: r.k || 0, sl: parseFloat(r.sl), tp: parseFloat(r.tp), bt: r.bt, at: Math.floor(Date.now() / 1000) });
+    saveCmds();
+    state.pending[key] = { id: id, s: 'sending', t: Date.now() };
+    if(state.lastData) render(state.lastData);
+    patchGist({ 'weltrade_quantum_cmds.json': { content: JSON.stringify({ v: 1, seq: Date.now(), cmds: cmds }) } })
+      .then(function(){
+        state.pending[key] = { id: id, s: 'sent', t: Date.now() };
+        if(state.lastData) render(state.lastData);
+        setTimeout(fetchAcks, 3500);
+      })
+      .catch(function(e){
+        state.pending[key] = { id: id, s: 'failed', t: Date.now(), err: (e && e.message) ? e.message : 'send failed' };
+        if(state.lastData) render(state.lastData);
+      });
+  }
+
+  // ---------- telegram ----------
+  function tgSend(text){
+    if(!cfg.tgToken || !cfg.tgChat){ setTgState('Telegram: token or chat id missing'); return Promise.resolve(false); }
+    var url = 'https://api.telegram.org/bot' + encodeURIComponent(cfg.tgToken) + '/sendMessage';
+    var body = new URLSearchParams({ chat_id: cfg.tgChat, text: text, disable_web_page_preview: 'true' });
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { r: r, j: j }; }); })
+      .then(function(x){
+        if(!x.j || !x.j.ok){ setTgState('Telegram error: ' + ((x.j && x.j.description) || ('HTTP ' + x.r.status))); return false; }
+        setTgState('Telegram OK ' + new Date().toLocaleTimeString());
+        return true;
+      })
+      .catch(function(e){ setTgState('Telegram error: ' + e.message); return false; });
+  }
+
+  // ---------- beep ----------
+  var actx = null;
+  function beep(){
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+      actx = actx || new AC();
+      var t0 = actx.currentTime;
+      [880, 1174.66].forEach(function(f, i){
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.14);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t0 + i * 0.16); o.stop(t0 + i * 0.16 + 0.15);
+      });
+    } catch(e){}
+  }
+
+  // ---------- alerts ----------
+  function signalText(r, tf){
+    var buy = r.d === 1;
+    return 'Weltrade Quantum Signal\n' + (buy ? 'BUY' : 'SELL') + ' ' + r.s + ' (' + (r.x ? 'SyntX' : 'Normal') + ') — ' + (STRAT[r.k] || 'signal') +
+      '\nEntry ' + r.e + ' | SL ' + r.sl + ' | TP ' + r.tp +
+      '\nADX ' + Number(r.a).toFixed(1) + '  RSI ' + Number(r.r).toFixed(1) + ' | ' + tf + ' candle ' + hhmmUTC(r.bt) + ' srv';
+  }
+  function checkAlerts(ready, tf){
+    var fresh = state.lastAge <= 120;
+    var newOnes = [];
+    var i, key;
+    for(i = 0; i < ready.length; i++){
+      key = sigKey(ready[i]);
+      if(!seen[key]) newOnes.push(ready[i]);
+    }
+    for(i = 0; i < newOnes.length; i++){
+      seen[sigKey(newOnes[i])] = 1;
+    }
+    if(newOnes.length) saveSeen();
+    if(state.firstLoad || !fresh) return;
+    for(i = 0; i < newOnes.length; i++){
+      if(cfg.beep) beep();
+      if(cfg.tgOn) tgSend(signalText(newOnes[i], tf));
+    }
+  }
+
+  // ---------- rendering ----------
+  function metric(label, val, cls){
+    var d = el('div', 'm');
+    d.appendChild(el('label', null, label));
+    d.appendChild(el('b', cls, val));
+    return d;
+  }
+  function sigAction(r, buy){
+    var key = sigKey(r);
+    var pend = state.pending[key];
+    var ack = state.keyAck[key];
+    if(pend && ack && ack.id === pend.id) pend = null;
+    if(pend && pend.s === 'sent' && (Date.now() - pend.t > 60000)) pend = { id: pend.id, s: 'failed', t: pend.t, err: 'no answer from the MT5 executor yet' };
+    var act = el('div', 'sig-act');
+    if(pend){
+      var label = (buy ? 'Open BUY in MT5' : 'Open SELL in MT5');
+      if(pend.s === 'sending') label = 'Sending…';
+      else if(pend.s === 'sent') label = 'Sent · waiting for MT5…';
+      var b = el('button', 'btn-trade ' + (buy ? 'buy' : 'sell'), label);
+      if(pend.s !== 'failed') b.disabled = true;
+      b.addEventListener('click', function(){ sendTrade(r); });
+      act.appendChild(b);
+      if(pend.s === 'failed') act.appendChild(el('span', 'sent err', pend.err || 'send failed'));
+    } else if(ack){
+      act.appendChild(el('span', 'sent ' + (ack.ok ? 'ok' : 'err'), (ack.ok ? '✓ ' : '✗ ') + (ack.m || (ack.ok ? 'opened' : 'failed'))));
+      if(!ack.ok){
+        var rb = el('button', 'btn-trade', 'Retry');
+        rb.addEventListener('click', function(){ sendTrade(r); });
+        act.appendChild(rb);
+      }
+    } else {
+      var b2 = el('button', 'btn-trade ' + (buy ? 'buy' : 'sell'), buy ? 'Open BUY in MT5' : 'Open SELL in MT5');
+      b2.addEventListener('click', function(){ sendTrade(r); });
+      act.appendChild(b2);
+    }
+    return act;
+  }
+  function sigCard(r){
+    var buy = r.d === 1;
+    var card = el('article', 'sig ' + (buy ? 'buy' : 'sell'));
+    var top = el('div', 'sig-top');
+    top.appendChild(el('span', 'badge ' + (buy ? 'b' : 's'), buy ? 'BUY' : 'SELL'));
+    top.appendChild(el('span', 'sym', r.s));
+    top.appendChild(el('span', 'tag ' + (r.x ? 'sx' : 'nr'), r.x ? 'SyntX' : 'Normal'));
+    top.appendChild(el('span', 'chip k' + r.k, STRAT[r.k] || 'signal'));
+    card.appendChild(top);
+    var g = el('div', 'sig-grid2');
+    g.appendChild(metric('Entry', r.e));
+    g.appendChild(metric('Stop loss', r.sl, 'sl'));
+    g.appendChild(metric('Take profit', r.tp, 'tp'));
+    var e = parseFloat(r.e), sl = parseFloat(r.sl), tp = parseFloat(r.tp);
+    var rr = (isFinite(e) && isFinite(sl) && isFinite(tp) && Math.abs(e - sl) > 1e-12) ? (Math.abs(tp - e) / Math.abs(e - sl)) : NaN;
+    g.appendChild(metric('R:R', isFinite(rr) ? rr.toFixed(2) : '--'));
+    card.appendChild(g);
+    var age = Date.now() / 1000 - r.bt;
+    card.appendChild(el('div', 'sig-foot', 'ADX ' + Number(r.a).toFixed(1) + ' · RSI ' + Number(r.r).toFixed(1) + ' · candle ' + hhmmUTC(r.bt) + ' srv · ' + agoStr(age)));
+    card.appendChild(sigAction(r, buy));
+    return card;
+  }
+  function render(data){
+    var ready = data.ready || [], wait = data.wait || [], hits = data.hits || [];
+    var i;
+    $('stSig').textContent = data.readyN;
+    $('stSigSub').textContent = ready.length < data.readyN ? ('showing ' + ready.length) : 'ready now';
+    $('stTp').textContent = data.tph;
+    $('stSl').textContent = data.slh;
+    $('stSym').textContent = data.normal + ' + ' + data.syntx;
+    $('stTf').textContent = data.tf;
+
+    var rl = $('readyList'); clear(rl);
+    if(!ready.length){
+      rl.appendChild(el('div', 'empty', 'No setup on the last closed candle right now. The scanner re-checks every couple of seconds — a new signal appears here the moment a candle closes with a setup.'));
+    } else {
+      for(i = 0; i < ready.length; i++) rl.appendChild(sigCard(ready[i]));
+    }
+    $('readyMeta').textContent = 'showing ' + ready.length + ' of ' + data.readyN + ' · ' + data.tf;
+
+    var wl = $('waitList'); clear(wl);
+    if(!wait.length){
+      wl.appendChild(el('div', 'empty', 'No waiting notes right now.'));
+    } else {
+      for(i = 0; i < wait.length; i++){
+        var it = wait[i];
+        var row = el('div', 'row');
+        row.appendChild(el('span', 'tag ' + (it.x ? 'sx' : 'nr'), it.x ? 'SX' : 'NR'));
+        row.appendChild(el('span', 'row-sym', it.s));
+        row.appendChild(el('span', 'row-note', it.note || ''));
+        wl.appendChild(row);
+      }
+    }
+    $('waitMeta').textContent = 'showing ' + wait.length + ' of ' + data.waitN + ' waiting';
+
+    var hl = $('hitList'); clear(hl);
+    if(!hits.length){
+      hl.appendChild(el('div', 'empty', 'No TP / SL hit recorded since the EA started.'));
+    } else {
+      for(i = 0; i < hits.length; i++){
+        var x = hits[i];
+        var hr = el('div', 'row');
+        hr.appendChild(el('span', 'hbadge ' + (x.w === 'TP' ? 'tp' : 'sl'), x.w));
+        hr.appendChild(el('span', 'row-sym', x.s));
+        hr.appendChild(el('span', 'row-dir ' + (x.d === 1 ? 'up' : 'dn'), x.d === 1 ? 'BUY' : 'SELL'));
+        hr.appendChild(el('span', 'row-note', 'entry ' + x.e + ' · SL ' + x.sl + ' · TP ' + x.tp + ' · ' + (STRAT[x.k] || 'signal') + ' · ' + hhmmUTC(x.t) + ' srv'));
+        hl.appendChild(hr);
+      }
+    }
+    $('hitMeta').textContent = hits.length ? ('last ' + hits.length + ' · TP ' + data.tph + ' / SL ' + data.slh) : '';
+  }
+
+  // ---------- MT5 executor panel ----------
+  function renderExec(){
+    var meta = $('execMeta'), info = $('execInfo'), pl = $('posList'), lg = $('execLog');
+    clear(pl); clear(lg);
+    if(!cfg.feedUrl){ meta.textContent = '—'; info.textContent = 'Paste the feed URL in Setup first.'; return; }
+    if(!state.exec){
+      if(state.execErr === 'not connected') meta.textContent = 'not connected yet';
+      else if(state.execErr) meta.textContent = 'error: ' + state.execErr;
+      else meta.textContent = 'connecting…';
+      info.textContent = 'The executor EA publishes its state into the same gist. Attach WeltradeQuantumExecutor on MT5 with the gist token; until it is online, Trade buttons only write commands that nobody executes.';
+      return;
+    }
+    var age = Date.now() / 1000 - state.execSeen;
+    meta.textContent = (age <= 240 ? '● online · seen ' : '○ offline · last seen ') + agoStr(age);
+    info.textContent = 'Trading is controlled by the executor EA inputs (InpEnableTrading, InpAutoTrade, InpAllowPageOrders). Online only means the EA is running and publishing here.';
+    var pos = state.exec.pos || [];
+    if(!pos.length){
+      pl.appendChild(el('div', 'empty', 'No open positions from the executor EA right now.'));
+    } else {
+      for(var i = 0; i < pos.length; i++){
+        var p = pos[i];
+        var row = el('div', 'row');
+        row.appendChild(el('span', 'row-dir ' + (p.d === 1 ? 'up' : 'dn'), p.d === 1 ? 'BUY' : 'SELL'));
+        row.appendChild(el('span', 'row-sym', p.s));
+        row.appendChild(el('span', 'row-note', '#' + p.tk + ' · lot ' + p.lot + ' · open ' + p.op + ' · P/L ' + p.p));
+        pl.appendChild(row);
+      }
+    }
+    var acks = state.exec.acks || [];
+    if(!acks.length){ lg.appendChild(el('div', 'empty', 'No executor messages yet.')); return; }
+    for(var k = 0; k < acks.length; k++){
+      var a = acks[k];
+      var r2 = el('div', 'row');
+      r2.appendChild(el('span', 'hbadge ' + (a.ok ? 'tp' : 'sl'), a.ok ? 'OK' : 'ERR'));
+      r2.appendChild(el('span', 'row-note', a.m || ''));
+      lg.appendChild(r2);
+    }
+  }
+
+  // ---------- connection pill ----------
+  function setPill(cls, txt){ var p = $('pill'); p.className = 'pill ' + cls; p.textContent = txt; }
+  function updatePill(){
+    if(!cfg.feedUrl){ setPill('wait', 'SETUP NEEDED'); $('stUpd').textContent = '—'; $('stUpdSub').textContent = 'paste the feed URL in Setup'; return; }
+    if(state.err === 'no feeder data yet'){ setPill('wait', 'WAITING FOR FEEDER…'); $('stUpd').textContent = '—'; $('stUpdSub').textContent = 'gist found, EA has not published yet'; return; }
+    if(state.err){ setPill('dead', 'FEED ERROR · ' + state.err); return; }
+    if(!state.pubT){ setPill('wait', 'connecting…'); return; }
+    // age is measured locally from the moment this payload was first seen, so EA clock offset does not matter
+    var age = Date.now() / 1000 - state.pubSeen; if(age < 0) age = 0;
+    state.lastAge = age;
+    $('stUpd').textContent = hhmmUTC(state.pubT) + ' EA time';
+    $('stUpdSub').textContent = 'seen ' + agoStr(age);
+    if(age <= 90) setPill('live', '● LIVE · ' + agoStr(age));
+    else if(age <= 600) setPill('stale', '● STALE · ' + agoStr(age));
+    else setPill('dead', '● FEEDER OFFLINE · last ' + agoStr(age));
+  }
+
+  // ---------- feed polling ----------
+  function handleFeed(data){
+    if(!data || data.v !== 1 || !Array.isArray(data.ready) || !Array.isArray(data.wait)) throw new Error('no feeder data yet');
+    var t = Number(data.t) || 0;
+    if(t !== state.pubT){ state.pubT = t; state.pubSeen = Date.now() / 1000; }
+    state.lastAge = Math.max(0, Date.now() / 1000 - state.pubSeen);
+    state.lastData = data;
+    render(data);
+    updatePill();
+    checkAlerts(data.ready, data.tf || 'M1');
+    state.firstLoad = false;
+  }
+  function fetchAcks(){
+    var gi = gistInfo();
+    if(!gi){ state.execErr = 'feed URL not recognised'; renderExec(); return Promise.resolve(); }
+    var u = gi.base + ACK_FILE + '?t=' + Date.now();
+    return fetch(u, { cache: 'no-store' })
+      .then(function(r){ if(r.status === 404) return null; if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(d){
+        if(d === null){ state.exec = null; state.execErr = 'not connected'; }
+        else if(d && d.v === 1){
+          state.exec = d;
+          state.execSeen = Date.now() / 1000;
+          state.execErr = null;
+          var arr = d.acks || [], km = {};
+          for(var i = arr.length - 1; i >= 0; i--){ var a = arr[i]; if(a && a.ky) km[a.ky] = a; }
+          state.keyAck = km;
+          if(state.lastData) render(state.lastData);
+        }
+        renderExec();
+      })
+      .catch(function(e){ state.execErr = (e && e.message) ? e.message : 'error'; renderExec(); });
+  }
+  function poll(){
+    if(state.inflight) return;
+    if(!cfg.feedUrl){ updatePill(); return; }
+    state.inflight = true;
+    var u = cfg.feedUrl + (cfg.feedUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    fetch(u, { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(data){ state.err = null; handleFeed(data); })
+      .catch(function(e){ state.err = (e && e.message) ? e.message : 'fetch failed'; updatePill(); })
+      .then(function(){ return fetchAcks(); })
+      .then(function(){
+        state.inflight = false;
+        clearTimeout(state.pollTimer);
+        state.pollTimer = setTimeout(poll, 4000);
+      });
+  }
+
+  // ---------- wiring ----------
+  function boot(){
+    loadCfg(); loadSeen(); loadCmds(); fillForm();
+
+    $('btnSetup').addEventListener('click', function(){ openSetup($('setupBox').classList.contains('hidden')); });
+    $('btnClose').addEventListener('click', function(){ openSetup(false); });
+
+    $('btnSave').addEventListener('click', function(){
+      var oldUrl = cfg.feedUrl;
+      readForm();
+      if(oldUrl !== cfg.feedUrl){
+        cmds = []; saveCmds();
+        state.pending = {}; state.keyAck = {};
+        state.exec = null; state.execSeen = 0; state.execErr = null;
+      }
+      state.err = null;
+      state.pubT = 0; state.pubSeen = 0;
+      setTgState('Saved ' + new Date().toLocaleTimeString());
+      openSetup(false);
+      clearTimeout(state.pollTimer);
+      updatePill();
+      renderExec();
+      poll();
+    });
+
+    $('btnTest').addEventListener('click', function(){
+      readForm();
+      tgSend('Weltrade Quantum Signal — Telegram test OK').then(function(ok){ if(ok && cfg.beep) beep(); });
+    });
+
+    if(!cfg.feedUrl){ openSetup(true); setPill('wait', 'SETUP NEEDED'); }
+    setInterval(updatePill, 1000);
+    updatePill();
+    renderExec();
+    poll();
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>
