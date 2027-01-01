@@ -136,7 +136,7 @@
   <section id="setupBox" class="card setup hidden">
     <h3>Feed, MT5 bridge &amp; alerts</h3>
     <p class="hint">Saved only in this browser (localStorage). The page reads the feed URL every 4 seconds; Telegram is used only if you switch it on. The GitHub token is used only when you press a Trade button: it writes the command into your gist, where the MT5 executor EA picks it up.</p>
-    <label>Feed URL &mdash; printed on the MT5 feeder EA chart and in the Journal (starts with https://gist.githubusercontent.com/)
+    <label>Feed URL &mdash; the gist link (web or Raw) printed on the MT5 feeder EA chart and in the Journal; it is converted to https://gist.githubusercontent.com/&lt;user&gt;/&lt;id&gt;/raw/weltrade_quantum_feed.json
       <input id="inFeed" type="url" placeholder="https://gist.githubusercontent.com/&lt;user&gt;/&lt;id&gt;/raw/weltrade_quantum_feed.json" spellcheck="false" autocomplete="off">
     </label>
     <label>GitHub token with gist scope (only needed for the Trade buttons; the same token the feeder EA uses works)
@@ -270,7 +270,8 @@
   }
   function setTgState(t){ $('tgState').textContent = t || ''; }
   function readForm(){
-    cfg.feedUrl = $('inFeed').value.trim();
+    cfg.feedUrl = normalizeFeedUrl($('inFeed').value);
+    $('inFeed').value = cfg.feedUrl;
     cfg.ghToken = $('inGh').value.trim();
     cfg.tgToken = $('inToken').value.trim();
     cfg.tgChat = $('inChat').value.trim();
@@ -280,6 +281,17 @@
   }
 
   // ---------- gist write (Trade commands) ----------
+  // Accept the gist web link, a raw link with revision/file, or just the gist link; always end up with the raw feed URL.
+  function normalizeFeedUrl(u){
+    u = (u || '').trim();
+    var m = /^https?:\/\/gist\.githubusercontent\.com\/([^\/]+)\/([0-9a-fA-F]+)\/raw(?:\/(?:[0-9a-fA-F]{7,}\/)?([^?#]*))?/.exec(u);
+    if(m) return 'https://gist.githubusercontent.com/' + m[1] + '/' + m[2] + '/raw/' + (m[3] ? m[3] : 'weltrade_quantum_feed.json');
+    m = /^https?:\/\/gist\.githubusercontent\.com\/([^\/]+)\/([0-9a-fA-F]+)\/?(?:[?#].*)?$/.exec(u);
+    if(m) return 'https://gist.githubusercontent.com/' + m[1] + '/' + m[2] + '/raw/weltrade_quantum_feed.json';
+    m = /^https?:\/\/gist\.github\.com\/([^\/]+)\/([0-9a-fA-F]+)/.exec(u);
+    if(m) return 'https://gist.githubusercontent.com/' + m[1] + '/' + m[2] + '/raw/weltrade_quantum_feed.json';
+    return u;
+  }
   function gistInfo(){
     var m = /gist\.githubusercontent\.com\/([^\/]+)\/([0-9a-fA-F]+)/.exec(cfg.feedUrl || '');
     if(!m) return null;
@@ -537,7 +549,12 @@
   function updatePill(){
     if(!cfg.feedUrl){ setPill('wait', 'SETUP NEEDED'); $('stUpd').textContent = '—'; $('stUpdSub').textContent = 'paste the feed URL in Setup'; return; }
     if(state.err === 'no feeder data yet'){ setPill('wait', 'WAITING FOR FEEDER…'); $('stUpd').textContent = '—'; $('stUpdSub').textContent = 'gist found, EA has not published yet'; return; }
-    if(state.err){ setPill('dead', 'FEED ERROR · ' + state.err); return; }
+    if(state.err){
+      setPill('dead', 'FEED ERROR · ' + state.err);
+      $('stUpd').textContent = '—';
+      $('stUpdSub').textContent = 'tried ' + String(state.errUrl || 'feed URL').replace(/^https?:\/\//, '').slice(0, 52);
+      return;
+    }
     if(!state.pubT){ setPill('wait', 'connecting…'); return; }
     // age is measured locally from the moment this payload was first seen, so EA clock offset does not matter
     var age = Date.now() / 1000 - state.pubSeen; if(age < 0) age = 0;
@@ -589,8 +606,8 @@
     var u = cfg.feedUrl + (cfg.feedUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
     fetch(u, { cache: 'no-store' })
       .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(data){ state.err = null; handleFeed(data); })
-      .catch(function(e){ state.err = (e && e.message) ? e.message : 'fetch failed'; updatePill(); })
+      .then(function(data){ state.err = null; state.errUrl = null; handleFeed(data); })
+      .catch(function(e){ state.err = (e && e.message) ? e.message : 'fetch failed'; state.errUrl = u; updatePill(); })
       .then(function(){ return fetchAcks(); })
       .then(function(){
         state.inflight = false;
@@ -614,7 +631,7 @@
         state.pending = {}; state.keyAck = {};
         state.exec = null; state.execSeen = 0; state.execErr = null;
       }
-      state.err = null;
+      state.err = null; state.errUrl = null;
       state.pubT = 0; state.pubSeen = 0;
       setTgState('Saved ' + new Date().toLocaleTimeString());
       openSetup(false);
